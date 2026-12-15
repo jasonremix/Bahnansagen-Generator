@@ -1,0 +1,202 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; src: url(inter.woff2) format('woff2'); font-weight: 100 900; }
+html, body { margin: 0; background: #000; }
+canvas { display: block; }
+</style></head>
+<body><canvas id="c" width="3000" height="3000"></canvas>
+<script>
+// FEDX – Lass mich frei (Festival Uptempo Remix): cover art, 3000 x 3000.
+// A phone whose screen bursts open: the assistant's edge light leaks out of the cracks as festival lasers.
+const S = 3000, cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const PAL = ['#3D7BFF', '#B45CFF', '#FF3D8B', '#3DD6FF', '#FF8A3D', '#5E5CE6'];
+function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const R = mulberry32(2026);
+const rr = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+function glowStroke(c, path, color, widths) {
+  for (const [w, a, b] of widths) {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.filter = b ? `blur(${b}px)` : 'none';
+    c.strokeStyle = color; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; path(c); c.stroke(); c.restore();
+  }
+}
+function conic(c, x, y, rot = -0.6) { const g = c.createConicGradient(rot, x, y); const cols = ['#FF8A3D', '#FF3D8B', '#B45CFF', '#3D7BFF', '#3DD6FF', '#FFC23D', '#FF8A3D']; cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); return g; }
+
+async function main() {
+  await document.fonts.load('900 100px Inter'); await document.fonts.load('600 100px Inter');
+  // ---------------------------------------------------------------- ground
+  ctx.fillStyle = '#030305'; ctx.fillRect(0, 0, S, S);
+  const bg = (x, y, r, col) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); ctx.fillStyle = g; ctx.fillRect(0, 0, S, S); };
+  bg(1500, 1250, 1900, 'rgba(70,45,170,0.55)');
+  bg(400, 2600, 1400, 'rgba(10,132,255,0.22)');
+  bg(2700, 500, 1200, 'rgba(255,61,139,0.16)');
+
+  // phone placement (tilted), impact point
+  const PW = 1180, PH = 2420, PX = 1500, PY = 1330, ROT = -0.12;
+  const I = { x: PW * 0.56, y: PH * 0.40 };                       // impact, phone coords (from top-left)
+  const toWorld = (x, y) => { const dx = x - PW / 2, dy = y - PH / 2; return [PX + dx * Math.cos(ROT) - dy * Math.sin(ROT), PY + dx * Math.sin(ROT) + dy * Math.cos(ROT)]; };
+  const [IX, IY] = toWorld(I.x, I.y);
+
+  // ---------------------------------------------------------------- lasers from the impact, behind the phone
+  const beams = [];
+  // fans like a festival lighting rig: clusters with a shared colour, a few hero beams
+  const fans = [[-2.55, 7, '#3D7BFF'], [-0.62, 7, '#FF3D8B'], [-1.6, 3, '#B45CFF'], [0.35, 5, '#3DD6FF'], [2.75, 5, '#B45CFF'], [0.86, 3, '#FF8A3D']];
+  for (const [c0, n, col] of fans) for (let i = 0; i < n; i++) {
+    const a = c0 + (i - (n - 1) / 2) * (0.055 + R() * 0.03);
+    beams.push({ a, col, w: i === Math.floor(n / 2) ? 16 : 4 + R() * 8, len: 3600 });
+  }
+  // volumetric wash behind the beams
+  for (const [c0, , col] of fans) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.filter = 'blur(90px)'; ctx.globalAlpha = 0.22; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(IX, IY); ctx.arc(IX, IY, 3400, c0 - 0.22, c0 + 0.22); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  for (const b of beams) {
+    const ex = IX + Math.cos(b.a) * b.len, ey = IY + Math.sin(b.a) * b.len;
+    const path = (c) => { c.beginPath(); c.moveTo(IX, IY); c.lineTo(ex, ey); };
+    glowStroke(ctx, path, b.col, [[b.w * 8, 0.12, 36], [b.w * 2.2, 0.3, 7], [b.w * 0.45, 0.85, 0]]);
+  }
+  // haze
+  for (let i = 0; i < 14; i++) { const x = R() * S, y = R() * S, r = 300 + R() * 600; bg(x, y, r, `rgba(${[120, 110, 255, 180][i % 4]},${[90, 140, 160, 80][i % 4]},255,0.06)`); }
+
+  // ---------------------------------------------------------------- phone
+  ctx.save(); ctx.translate(PX, PY); ctx.rotate(ROT); ctx.translate(-PW / 2, -PH / 2);
+  // edge light (assistant glow) around the body
+  const edge = (c) => rr(c, 0, 0, PW, PH, 190);
+  glowStroke(ctx, (c) => edge(c), conic(ctx, PW / 2, PH / 2), [[220, 0.55, 90], [90, 0.75, 26], [26, 0.95, 6]]);
+  // body + screen
+  rr(ctx, 0, 0, PW, PH, 190); ctx.fillStyle = '#0A0A0E'; ctx.fill();
+  ctx.lineWidth = 10; ctx.strokeStyle = '#2B2B33'; ctx.stroke();
+  const sx = 34, sy = 34, sw = PW - 68, sh = PH - 68;
+  const sg = ctx.createLinearGradient(0, 0, 0, PH); sg.addColorStop(0, '#0B0A16'); sg.addColorStop(1, '#141030');
+  rr(ctx, sx, sy, sw, sh, 156); ctx.fillStyle = sg; ctx.fill();
+  ctx.save(); rr(ctx, sx, sy, sw, sh, 156); ctx.clip();
+  // light pouring out of the impact
+  const lg = ctx.createRadialGradient(I.x, I.y, 0, I.x, I.y, 900);
+  lg.addColorStop(0, 'rgba(255,255,255,0.95)'); lg.addColorStop(0.08, 'rgba(255,150,220,0.7)'); lg.addColorStop(0.3, 'rgba(140,90,255,0.35)'); lg.addColorStop(1, 'rgba(40,60,255,0)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg; ctx.fillRect(0, 0, PW, PH); ctx.globalCompositeOperation = 'source-over';
+  // cracks: radial spines with jitter + web rings between them
+  const NS = 17, spines = [];
+  for (let k = 0; k < NS; k++) {
+    const a0 = (k / NS) * Math.PI * 2 + (R() - 0.5) * 0.25, pts = [[I.x, I.y]];
+    let a = a0, r = 0;
+    while (r < 2600) { r += 30 + R() * 90; a += (R() - 0.5) * 0.26; pts.push([I.x + Math.cos(a) * r, I.y + Math.sin(a) * r]); }
+    spines.push(pts);
+  }
+  // hairline branches off the spines
+  const hair = new Path2D();
+  for (const pts of spines) for (let i = 2; i < pts.length; i += 2) {
+    if (R() < 0.5) continue;
+    let [x, y] = pts[i]; const base = Math.atan2(y - I.y, x - I.x) + (R() < 0.5 ? 1 : -1) * (0.5 + R() * 0.7);
+    hair.moveTo(x, y);
+    for (let j = 0, a = base; j < 3 + R() * 4; j++) { a += (R() - 0.5) * 0.5; x += Math.cos(a) * (20 + R() * 45); y += Math.sin(a) * (20 + R() * 45); hair.lineTo(x, y); }
+  }
+  const ringR = [120, 260, 430, 650, 940];
+  const at = (pts, r) => { for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - I.x, pts[i][1] - I.y); if (d >= r) return pts[i]; } return pts[pts.length - 1]; };
+  const L = document.createElement('canvas'); L.width = PW; L.height = PH; const lc = L.getContext('2d');
+  { const ctx = lc;
+  // glass facets (subtle reflections) between rings
+  for (let q = 0; q < ringR.length - 1; q++) for (let k = 0; k < NS; k++) {
+    if (R() < 0.45) continue;
+    const A = spines[k], B = spines[(k + 1) % NS];
+    const p = [at(A, ringR[q]), at(B, ringR[q]), at(B, ringR[q + 1]), at(A, ringR[q + 1])];
+    ctx.beginPath(); p.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath();
+    const fg = ctx.createLinearGradient(p[0][0], p[0][1], p[2][0], p[2][1]);
+    fg.addColorStop(0, `rgba(255,255,255,${0.04 + R() * 0.12})`); fg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = fg; ctx.fill();
+  }
+  const crackPath = (c) => {
+    c.beginPath();
+    for (const pts of spines) { c.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts) c.lineTo(x, y); }
+    for (const r of ringR) for (let k = 0; k < NS; k++) {
+      if (r > 300 && R() < (r > 600 ? 0.55 : 0.3)) continue;
+      const a = at(spines[k], r * (0.92 + R() * 0.16)), b = at(spines[(k + 1) % NS], r * (0.92 + R() * 0.16));
+      const mx = (a[0] + b[0]) / 2 + (R() - 0.5) * 40, my = (a[1] + b[1]) / 2 + (R() - 0.5) * 40;
+      c.moveTo(a[0], a[1]); c.lineTo(mx, my); c.lineTo(b[0], b[1]);
+    }
+  };
+  const cp = new Path2D(); { const c = { beginPath() {}, moveTo: (x, y) => cp.moveTo(x, y), lineTo: (x, y) => cp.lineTo(x, y) }; crackPath(c); }
+  for (const [w, a, b, col] of [[44, 0.32, 22, conic(ctx, I.x, I.y, 0.4)], [10, 0.75, 4, conic(ctx, I.x, I.y, 0.4)], [3, 0.95, 0, '#FFFFFF']]) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.filter = b ? `blur(${b}px)` : 'none';
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'miter'; ctx.stroke(cp); ctx.restore();
+  }
+  for (const [w, a, b, col] of [[10, 0.35, 5, conic(ctx, I.x, I.y, 0.4)], [1.8, 0.7, 0, '#FFFFFF']]) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.filter = b ? `blur(${b}px)` : 'none';
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke(hair); ctx.restore();
+  }
+  // depth: cracks burn brightest at the impact and cool off towards the frame
+  const mk = ctx.createRadialGradient(I.x, I.y, 0, I.x, I.y, 1900);
+  mk.addColorStop(0, 'rgba(0,0,0,1)'); mk.addColorStop(0.2, 'rgba(0,0,0,1)'); mk.addColorStop(0.5, 'rgba(0,0,0,0.55)'); mk.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.globalCompositeOperation = 'destination-in'; ctx.fillStyle = mk; ctx.fillRect(0, 0, PW, PH); ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(L, 0, 0); ctx.globalCompositeOperation = 'source-over';
+  // hot core
+  const hc = ctx.createRadialGradient(I.x, I.y, 0, I.x, I.y, 170); hc.addColorStop(0, 'rgba(255,255,255,1)'); hc.addColorStop(0.35, 'rgba(255,240,255,0.85)'); hc.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = hc; ctx.fillRect(I.x - 170, I.y - 170, 340, 340); ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+  // anamorphic streak through the impact (lens, so it ignores the screen edge)
+  for (const [h, a, b, col] of [[46, 0.35, 30, '#5AA8FF'], [10, 0.7, 6, '#BFD9FF'], [3, 0.9, 0, '#FFFFFF']]) {
+    const sgx = ctx.createLinearGradient(I.x - 1100, 0, I.x + 1100, 0);
+    sgx.addColorStop(0, 'rgba(0,0,0,0)'); sgx.addColorStop(0.5, col); sgx.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.filter = b ? `blur(${b}px)` : 'none';
+    ctx.fillStyle = sgx; ctx.fillRect(I.x - 1100, I.y - h / 2, 2200, h); ctx.restore();
+  }
+  // Dynamic-Island-like pill with a level meter
+  rr(ctx, PW / 2 - 190, 92, 380, 112, 56); ctx.fillStyle = '#000'; ctx.fill();
+  ctx.fillStyle = '#0A84FF';
+  [34, 62, 44, 76, 40].forEach((h, i) => { rr(ctx, PW / 2 + 70 + i * 22, 148 - h / 2, 12, h, 6); ctx.fill(); });
+  rr(ctx, PW / 2 - 162, 114, 68, 68, 18); ctx.fillStyle = conic(ctx, PW / 2 - 128, 148, 0.4); ctx.fill();
+  ctx.beginPath(); ctx.arc(PW / 2 - 128, 148, 13, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.restore();
+
+  // glass shards flying out of the impact, some out of focus (near the lens)
+  for (let i = 0; i < 11; i++) {
+    const a = -2.9 + R() * 3.6, d = 760 + R() * 1150, x = IX + Math.cos(a) * d, y = IY + Math.sin(a) * d * 0.85;
+    const s0 = 45 + R() * 95 * (d / 1400), rot = R() * 6, nv = 3 + Math.floor(R() * 2), blur = R() < 0.4 ? 8 + R() * 14 : 0;
+    if (x > 120 && x < 1350 && y > 1950) continue;                  // keep the title clean
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.filter = blur ? `blur(${blur}px)` : 'none';
+    ctx.beginPath();
+    for (let k = 0; k < nv; k++) { const aa = (k / nv) * Math.PI * 2 + R() * 0.6, rr0 = s0 * (0.5 + R() * 0.7); ctx[k ? 'lineTo' : 'moveTo'](Math.cos(aa) * rr0 * 1.4, Math.sin(aa) * rr0 * 0.7); }
+    ctx.closePath();
+    const tint = PAL[i % PAL.length];
+    const g = ctx.createLinearGradient(-s0, -s0, s0, s0); g.addColorStop(0, 'rgba(255,255,255,0.30)'); g.addColorStop(0.45, tint + '33'); g.addColorStop(1, 'rgba(10,10,30,0.35)');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // specular edge: only the side that faces the light
+    const la = Math.atan2(IY - y, IX - x) - rot;
+    const eg = ctx.createLinearGradient(Math.cos(la) * s0, Math.sin(la) * s0, -Math.cos(la) * s0 * 0.4, -Math.sin(la) * s0 * 0.4);
+    eg.addColorStop(0, '#FFFFFF'); eg.addColorStop(0.35, tint); eg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.clip(); ctx.strokeStyle = eg; ctx.lineWidth = 9; ctx.globalAlpha = 0.95; ctx.stroke(); ctx.restore();
+    ctx.restore();
+  }
+
+  // ---------------------------------------------------------------- type
+  const shadowText = (txt, x, y, size, weight, track, color, align = 'left', blur = 60, sh = 0.85) => {
+    ctx.save(); ctx.font = `${weight} ${size}px Inter`; ctx.letterSpacing = `${track}px`; ctx.textAlign = align;
+    ctx.filter = `blur(${blur}px)`; ctx.fillStyle = `rgba(0,0,0,${sh})`; ctx.fillText(txt, x, y + size * 0.04); ctx.filter = 'none';
+    ctx.fillStyle = color; ctx.fillText(txt, x, y); ctx.restore();
+  };
+  // artist
+  shadowText('FEDX', 190, 380, 230, 900, 34, '#FFFFFF', 'left', 40, 0.6);
+  // title, set tight and heavy, over the phone
+  const tg = ctx.createLinearGradient(0, 2000, 0, 2860); tg.addColorStop(0, '#FFFFFF'); tg.addColorStop(1, '#D9E4FF');
+  shadowText('LASS MICH', 176, 2250, 440, 900, -22, tg, 'left', 70, 0.9);
+  shadowText('FREI', 164, 2790, 640, 900, -30, tg, 'left', 80, 0.9);
+  // subline
+  shadowText('FESTIVAL UPTEMPO REMIX', 196, 2905, 86, 700, 26, 'rgba(255,255,255,0.86)', 'left', 30, 0.8);
+  // 200 BPM chip
+  ctx.save(); rr(ctx, 2290, 2770, 520, 150, 75); ctx.fillStyle = '#000'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.stroke();
+  ctx.fillStyle = '#0A84FF'; ctx.beginPath(); ctx.arc(2370, 2845, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '800 76px Inter'; ctx.letterSpacing = '4px'; ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText('200 BPM', 2420, 2873);
+  ctx.restore();
+
+  // ---------------------------------------------------------------- finish: vignette + grain
+  const vg = ctx.createRadialGradient(1500, 1500, 1200, 1500, 1500, 2300); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, S, S);
+  const n = document.createElement('canvas'); n.width = n.height = 512; const nc = n.getContext('2d'); const id = nc.createImageData(512, 512); const G = mulberry32(7);
+  for (let i = 0; i < id.data.length; i += 4) { const v = G() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+  nc.putImageData(id, 0, 0);
+  ctx.save(); ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(n, 'repeat'); ctx.fillRect(0, 0, S, S); ctx.restore();
+  window.done = true;
+}
+main();
+</script></body></html>

@@ -1,0 +1,10 @@
+import { createRequire } from 'node:module'; const { chromium } = createRequire(import.meta.url)('playwright');
+import path from 'node:path';
+const out = process.argv[2] || 'cover.png';
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 3000, height: 3000 }, deviceScaleFactor: 1 });
+p.on('console', (m) => console.log('page:', m.text())); p.on('pageerror', (e) => console.log('ERR', e.message));
+await p.goto('file://' + path.resolve('cover.html'));
+await p.waitForFunction(() => window.done === true, null, { timeout: 120000 });
+await (await p.$('#c')).screenshot({ path: out });
+await b.close(); console.log('wrote', out);
