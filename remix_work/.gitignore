@@ -1,0 +1,22 @@
+# Only the code and docs of the remix / lyric-video pipeline are tracked.
+# Audio, stems, renders and lyric/transcript data (the song's content) stay local.
+__pycache__/
+src/
+stems/
+deliver/
+out/
+*.wav
+*.mp3
+*.mp4
+*.npy
+*.npz
+*.log
+*.png
+align_words.json
+whisper_*.json
+arrangement.json
+lmf-tiktok/lyrics.json
+lmf-tiktok/audio_data.json
+lmf-tiktok/audio/
+lmf-tiktok/fonts/
+lmf-tiktok/assets/
